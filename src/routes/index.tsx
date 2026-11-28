@@ -272,7 +272,9 @@ function HomePage() {
                             {describeItem(item.category, item.description)}
                           </p>
                           <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
-                            <p className="text-lg font-bold">{rupee(item.price)}</p>
+                            <p className="text-lg font-bold">
+                              {item.price === 0 ? "On MRP" : rupee(item.price)}
+                            </p>
                             <Link
                               to="/menu"
                               className="link-underline text-sm font-semibold text-primary"

@@ -150,6 +150,8 @@ const JUNK_RES: RegExp[] = [
 const CATEGORY_KEYWORDS: Array<[RegExp, string]> = [
   [/parath?a/i, "Parathas"],
   [/tandoor/i, "Tandoor Main Course"],
+  [/\bzayka\b/i, "Zayka"],
+  [/\bpapad\b/i, "Papad"],
   [/\b(roti|naan|kulcha|breads?)\b/i, "Breads"],
   [/\b(rice|biryani|biriyani|pulao|fried rice)\b/i, "Rice & Biryani"],
   [/\b(chinese|chow ?mein|noodles?|manchurian|momos?|hakka|fried rice)\b/i, "Chinese"],
@@ -184,7 +186,9 @@ function detectCategory(line: string): string | null {
     for (const [re, name] of CATEGORY_KEYWORDS) {
       if (re.test(clean)) return name;
     }
-    return toTitleCase(clean);
+    // Unknown all-caps OCR fragments are usually logos, decorative text, or
+    // recognition noise — don't let them silently become menu categories.
+    return null;
   }
   // Title-case headers must be short and uniformly capitalised, otherwise a
   // sentence like "Slow cooked overnight on tandoor" would false-positive.
@@ -227,6 +231,76 @@ function splitVariantName(name: string): { base: string; firstLabel: string; sec
 
 function isVeg(name: string, description: string | null): boolean {
   return !NON_VEG_RE.test(`${name} ${description ?? ""}`);
+}
+
+export type PastedMenuResult = {
+  items: ParsedMenuItem[];
+  onMrp: number;
+  skippedUnpriced: number;
+};
+
+/** Parse plain text with one "Dish - Price" line followed by its category. */
+export function parseMenuText(text: string): PastedMenuResult {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const items: ParsedMenuItem[] = [];
+  let onMrp = 0;
+  let skippedUnpriced = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    const match =
+      /^(.+?)\s*[-–—]\s*(?:(?:₹|rs\.?\s*)?([\d,]+)(?:\s*\/\s*(?:₹|rs\.?\s*)?([\d,]+))?|on\s+mrp)$/i.exec(
+        line,
+      );
+    if (!match) continue;
+
+    const name = cleanName(match[1] ?? "");
+    const category = (lines[i + 1] ?? "Mains").replace(/\s+/g, " ").trim();
+    if (name.length < 2 || !category) continue;
+
+    const isOnMrp = /on\s+mrp$/i.test(line);
+    const firstPrice = isOnMrp ? 0 : Number((match[2] ?? "").replace(/,/g, ""));
+    const secondPrice = match[3] ? Number(match[3].replace(/,/g, "")) : null;
+    if (
+      !isOnMrp &&
+      (!Number.isFinite(firstPrice) || firstPrice < MIN_PRICE || firstPrice > MAX_PRICE)
+    ) {
+      skippedUnpriced += 1;
+      continue;
+    }
+
+    const slashVariant = /^(.*?)\s+(dry)\s*\/\s*(gravy)$/i.exec(name);
+    const names = isOnMrp
+      ? [{ name, price: 0 }]
+      : secondPrice && secondPrice <= MAX_PRICE
+        ? slashVariant
+          ? [
+              { name: `${slashVariant[1]} (Dry)`, price: firstPrice },
+              { name: `${slashVariant[1]} (Gravy)`, price: secondPrice },
+            ]
+          : [
+              { name: `${name} (Half)`, price: firstPrice },
+              { name: `${name} (Full)`, price: secondPrice },
+            ]
+        : [{ name, price: firstPrice }];
+
+    if (isOnMrp) onMrp += 1;
+    for (const item of names) {
+      items.push({
+        category,
+        name: toTitleCase(item.name),
+        description: null,
+        price: item.price,
+        is_veg: isVeg(item.name, null),
+      });
+    }
+    i += 1; // consume the category line
+  }
+
+  return { items, onMrp, skippedUnpriced };
 }
 
 export type ParseOptions = {

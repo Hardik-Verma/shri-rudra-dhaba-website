@@ -10,11 +10,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { menuQuery, settingsQuery, galleryQuery } from "@/lib/data";
-import { MIN_TEXT_CHARS, countTextChars, extractPdfLines, parseMenuLines } from "@/lib/menu-parse";
+import {
+  MIN_TEXT_CHARS,
+  countTextChars,
+  extractPdfLines,
+  parseMenuLines,
+  parseMenuText,
+} from "@/lib/menu-parse";
 import { ocrPdfPages } from "@/lib/menu-ocr";
 import { StaffSection } from "@/components/StaffSection";
 import { rupee } from "@/lib/dhaba";
 import type { MenuItem } from "@/lib/data";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -349,6 +365,9 @@ function Panel({ userId, email }: { userId: string; email: string }) {
   const [parsing, setParsing] = useState(false);
   const [parseStage, setParseStage] = useState("");
   const [draft, setDraft] = useState<Draft[] | null>(null);
+  const [menuText, setMenuText] = useState("");
+  const [clearMenuOpen, setClearMenuOpen] = useState(false);
+  const [deletingAllMenu, setDeletingAllMenu] = useState(false);
   const [newItem, setNewItem] = useState<Draft>({
     category: "Parathas",
     name: "",
@@ -595,6 +614,20 @@ function Panel({ userId, email }: { userId: string; email: string }) {
     }
   }
 
+  function importPastedMenu() {
+    const result = parseMenuText(menuText);
+    if (result.items.length === 0) {
+      toast.error(
+        "No priced menu items found. Use one 'Dish - 99' line, then its category on the next line.",
+      );
+      return;
+    }
+    setDraft(result.items.map((item) => ({ ...item, image_url: null })));
+    toast.success(
+      `Loaded ${result.items.length} items${result.onMrp ? ` (including ${result.onMrp} On MRP)` : ""}${result.skippedUnpriced ? `; skipped ${result.skippedUnpriced} invalid price(s)` : ""}.`,
+    );
+  }
+
   async function publishDraft() {
     if (!draft) return;
     const { error: delErr } = await supabase.from("menu_items").delete().not("id", "is", null);
@@ -611,6 +644,20 @@ function Panel({ userId, email }: { userId: string; email: string }) {
     }
     setDraft(null);
     toast.success("Menu published!");
+    refresh();
+  }
+
+  async function deleteAllMenuItems() {
+    if (!menu.data?.length || deletingAllMenu) return;
+    setDeletingAllMenu(true);
+    const { error } = await supabase.from("menu_items").delete().not("id", "is", null);
+    setDeletingAllMenu(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setClearMenuOpen(false);
+    toast.success("All menu items deleted.");
     refresh();
   }
 
@@ -636,7 +683,7 @@ function Panel({ userId, email }: { userId: string; email: string }) {
   }
 
   async function saveEditedItem() {
-    if (!editing || !editing.name.trim() || !editing.category.trim() || editing.price <= 0) {
+    if (!editing || !editing.name.trim() || !editing.category.trim() || editing.price < 0) {
       toast.error("Name, category and price are required.");
       return;
     }
@@ -1051,6 +1098,24 @@ function Panel({ userId, email }: { userId: string; email: string }) {
             }}
           />
         </label>
+        <details className="rounded-lg border border-border p-3">
+          <summary className="cursor-pointer font-medium">Or paste menu text</summary>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Paste items as <code>Dish name - 99</code>, with the category on the next line. Dual
+            prices like <code>Chilli Paneer Dry/Gravy - 289/299</code> and <code>On MRP</code>
+            items are supported.
+          </p>
+          <textarea
+            value={menuText}
+            onChange={(event) => setMenuText(event.target.value)}
+            rows={10}
+            placeholder={"Pudina Paratha - 69\nParatha\nAloo Paratha - 99\nParatha"}
+            className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <Button className="mt-2" variant="secondary" onClick={importPastedMenu}>
+            Load pasted menu for review
+          </Button>
+        </details>
         {draft && (
           <div className="space-y-2">
             <p className="font-semibold">
@@ -1129,7 +1194,17 @@ function Panel({ userId, email }: { userId: string; email: string }) {
       </section>
 
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl">Current menu ({menu.data?.length ?? 0})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl">Current menu ({menu.data?.length ?? 0})</h2>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={!menu.data?.length || deletingAllMenu}
+            onClick={() => setClearMenuOpen(true)}
+          >
+            <Trash2 /> Delete all menu items
+          </Button>
+        </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Input
             placeholder="Item name"
@@ -1195,7 +1270,8 @@ function Panel({ userId, email }: { userId: string; email: string }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{m.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {m.category} · {rupee(m.price)} · {m.is_veg ? "Veg" : "Non-veg"}
+                  {m.category} · {m.price === 0 ? "On MRP" : rupee(m.price)} ·{" "}
+                  {m.is_veg ? "Veg" : "Non-veg"}
                 </p>
               </div>
               <Switch
@@ -1228,6 +1304,31 @@ function Panel({ userId, email }: { userId: string; email: string }) {
             </li>
           ))}
         </ul>
+        <AlertDialog open={clearMenuOpen} onOpenChange={setClearMenuOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete every menu item?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently removes all {menu.data?.length ?? 0} menu items from the public
+                menu. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletingAllMenu}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={deletingAllMenu}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void deleteAllMenuItems();
+                }}
+              >
+                {deletingAllMenu ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                Delete all items
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </section>
       {editing && (
         <div

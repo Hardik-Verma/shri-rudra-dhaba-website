@@ -274,7 +274,9 @@ function MenuCard({ item }: { item: MenuItem }) {
         </div>
         <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{description}</p>
         <div className="mt-auto flex items-center justify-between gap-4 pt-5">
-          <p className="text-xl font-bold text-primary">{rupee(item.price)}</p>
+          <p className="text-xl font-bold text-primary">
+            {item.price === 0 ? "On MRP" : rupee(item.price)}
+          </p>
           {quantity === 0 ? (
             <Button
               variant="outline"

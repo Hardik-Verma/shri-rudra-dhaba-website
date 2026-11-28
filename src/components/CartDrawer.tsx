@@ -16,6 +16,7 @@ export function CartDrawer({ whatsapp }: { whatsapp: string | null }) {
   const [sentTable, setSentTable] = useState<string | null>(null);
 
   const wa = waNumber(whatsapp);
+  const hasMrpItems = cart.lines.some((line) => line.price === 0);
 
   function send() {
     const t = table.trim();
@@ -31,7 +32,9 @@ export function CartDrawer({ whatsapp }: { whatsapp: string | null }) {
       setErr("Kitchen WhatsApp number isn't set yet. Please order at the counter.");
       return;
     }
-    const lines = cart.lines.map((l) => `• ${l.name} x ${l.qty} = ₹${l.qty * l.price}`).join("\n");
+    const lines = cart.lines
+      .map((l) => `• ${l.name} x ${l.qty} = ${l.price === 0 ? "On MRP" : `₹${l.qty * l.price}`}`)
+      .join("\n");
     const msg = `🍽️ *NEW DINE-IN ORDER - ${DHABA.shortName}*
 ━━━━━━━━━━━━━━━━━━━
 📍 *Table:* ${t}
@@ -39,7 +42,7 @@ export function CartDrawer({ whatsapp }: { whatsapp: string | null }) {
 🛒 *Items Ordered:*
 ${lines}
 
-💰 *Bill Amount: ₹${cart.total}*
+💰 *Bill Amount: ₹${cart.total}${hasMrpItems ? " (MRP items payable at counter)" : ""}*
 ━━━━━━━━━━━━━━━━━━━
 📝 *Note:* ${note.trim().slice(0, 300) || "None"}`;
     window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
@@ -125,7 +128,9 @@ ${lines}
                         <div className="min-w-0">
                           <p className="truncate font-medium">{l.name}</p>
                           <p className="text-sm text-muted-foreground">
-                            {rupee(l.price)} × {l.qty} = {rupee(l.price * l.qty)}
+                            {l.price === 0
+                              ? "On MRP — payable at counter"
+                              : `${rupee(l.price)} × ${l.qty} = ${rupee(l.price * l.qty)}`}
                           </p>
                         </div>
                         <div className="flex items-center gap-1 rounded-full border border-border">
@@ -163,7 +168,9 @@ ${lines}
                 )}
 
                 <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-lg">
-                  <span className="text-muted-foreground">Bill Amount</span>
+                  <span className="text-muted-foreground">
+                    {hasMrpItems ? "Subtotal (MRP items payable at counter)" : "Bill Amount"}
+                  </span>
                   <span className="font-display text-2xl text-primary">{rupee(cart.total)}</span>
                 </div>
 

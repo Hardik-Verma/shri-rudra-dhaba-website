@@ -3,7 +3,7 @@
  * (two-column dhaba menu: banner headers, ON MRP rows, wrapped names,
  * 289/299 dual prices). Run: node --experimental-strip-types scripts/check-menu-parse.ts
  */
-import { parseMenuLines } from "../src/lib/menu-parse.ts";
+import { parseMenuLines, parseMenuText } from "../src/lib/menu-parse.ts";
 
 const pageCover = [
   "RUDRA DHABA",
@@ -168,6 +168,22 @@ if (strict.length !== 2) {
 if (strict.some((i) => i.description)) {
   failures += 1;
   console.error("itemsOnly: stray text leaked into descriptions");
+}
+
+const pasted = parseMenuText(
+  "Pudina Paratha - 69\nParatha\nChilli Paneer Dry/Gravy - 289/299\nChinese\nCold Drink - On MRP\nRelax Time",
+);
+if (
+  pasted.items.length !== 4 ||
+  !pasted.items.some(
+    (i) => i.name === "Pudina Paratha" && i.category === "Paratha" && i.price === 69,
+  ) ||
+  !pasted.items.some((i) => i.name === "Chilli Paneer (Gravy)" && i.price === 299) ||
+  !pasted.items.some((i) => i.name === "Cold Drink" && i.price === 0) ||
+  pasted.onMrp !== 1
+) {
+  failures += 1;
+  console.error("Plain-text menu import did not parse prices/categories/On MRP as expected.");
 }
 
 if (failures === 0) {
