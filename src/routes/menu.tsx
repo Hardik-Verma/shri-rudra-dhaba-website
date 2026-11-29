@@ -237,30 +237,21 @@ function MenuCard({ item }: { item: MenuItem }) {
   const description = describeItem(item.category, item.description);
 
   return (
-    <article className="flex min-h-80 flex-col overflow-hidden rounded-xl border border-border bg-card">
-      <div className="relative h-44 overflow-hidden" style={{ background: meta.gradient }}>
-        {item.image_url ? (
+    <article className="group flex min-h-72 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+      {item.image_url && (
+        <div className="relative h-44 overflow-hidden">
           <img
             src={item.image_url}
             alt={item.name}
             loading="lazy"
             decoding="async"
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-        ) : (
-          <div className="grid size-full place-items-center" aria-hidden="true">
-            <span className="text-5xl">{meta.emoji}</span>
-          </div>
-        )}
-        <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-          {item.category}
-        </span>
-        {!item.image_url && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white/90">
-            Photo coming soon
+          <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+            {item.category}
           </span>
-        )}
-      </div>
+        </div>
+      )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start gap-2">
           <span
@@ -272,7 +263,15 @@ function MenuCard({ item }: { item: MenuItem }) {
           </span>
           <h2 className="text-xl leading-snug">{item.name}</h2>
         </div>
-        <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{description}</p>
+        {!item.image_url && (
+          <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <span aria-hidden="true">{meta.emoji}</span>
+            {item.category}
+          </span>
+        )}
+        {description && (
+          <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{description}</p>
+        )}
         <div className="mt-auto flex items-center justify-between gap-4 pt-5">
           <p className="text-xl font-bold text-primary">
             {item.price === 0 ? "On MRP" : rupee(item.price)}

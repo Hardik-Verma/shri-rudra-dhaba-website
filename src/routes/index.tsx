@@ -244,33 +244,28 @@ function HomePage() {
                   const meta = categoryMeta(item.category);
                   return (
                     <Reveal3D key={item.id}>
-                      <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background">
-                        <div
-                          className="relative h-44 overflow-hidden"
-                          style={{ background: meta.gradient }}
-                        >
-                          {item.image_url ? (
+                      <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                        {item.image_url && (
+                          <div className="relative h-44 overflow-hidden">
                             <img
                               src={item.image_url}
                               alt={item.name}
                               loading="lazy"
                               decoding="async"
-                              className="size-full object-cover"
+                              className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
-                          ) : (
-                            <div className="grid size-full place-items-center">
-                              <span className="text-5xl">{meta.emoji}</span>
-                            </div>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <div className="flex flex-1 flex-col p-6">
                           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                             {item.category}
                           </p>
                           <h3 className="mt-1.5 text-lg">{item.name}</h3>
-                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                            {describeItem(item.category, item.description)}
-                          </p>
+                          {describeItem(item.category, item.description) && (
+                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                              {describeItem(item.category, item.description)}
+                            </p>
+                          )}
                           <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
                             <p className="text-lg font-bold">
                               {item.price === 0 ? "On MRP" : rupee(item.price)}

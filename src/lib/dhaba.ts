@@ -115,11 +115,9 @@ export function categoryMeta(category: string) {
   );
 }
 
-/** Never show "null" or "Description not provided" on a public card. */
-export function describeItem(category: string, description: string | null | undefined) {
-  const clean = (description ?? "").trim();
-  if (clean.length > 0) return clean;
-  return categoryMeta(category).blurb;
+/** Return the real description, or an empty string when none was provided. */
+export function describeItem(_category: string, description: string | null | undefined) {
+  return (description ?? "").trim();
 }
 
 export const FEATURES = [
