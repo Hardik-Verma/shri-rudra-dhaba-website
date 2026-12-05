@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Minus, Plus, ShoppingBag, X, ChefHat, CheckCircle2 } from "lucide-react";
+import { Minus, Plus, ShoppingBag, X, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import DepotOrderButton from "@/components/ui/depot-order-button";
 import { useCart } from "@/lib/cart";
 import { DHABA, rupee, waNumber } from "@/lib/dhaba";
 
@@ -206,15 +207,13 @@ ${lines}
                       {err}
                     </p>
                   )}
-                  <Button
-                    variant="whatsapp"
-                    size="xl"
+                  <DepotOrderButton
+                    label="Send Order to Kitchen"
+                    doneLabel="Order Sent"
+                    doneMessage={`Order placed for Table ${table || "—"}. Pay at the counter.`}
+                    onOrder={send}
                     className="w-full"
-                    disabled={cart.lines.length === 0}
-                    onClick={send}
-                  >
-                    <ChefHat /> Send Order to Kitchen (WhatsApp)
-                  </Button>
+                  />
                   <p className="text-center text-xs text-muted-foreground">
                     Dine-in only · Pay at the counter
                   </p>
